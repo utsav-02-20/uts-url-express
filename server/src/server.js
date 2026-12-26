@@ -1,0 +1,21 @@
+import { pool } from './config/db.js';
+import { env } from './config/env.js';
+import app from './app.js';
+
+const server = app.listen(env.PORT, () => {
+  console.log(`Server listening on ${env.BASE_URL} (port ${env.PORT})`);
+});
+
+async function shutdown(signal) {
+  console.log(`Received ${signal}, shutting down...`);
+  server.close(async () => {
+    try {
+      await pool.end();
+    } finally {
+      process.exit(0);
+    }
+  });
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
