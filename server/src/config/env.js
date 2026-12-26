@@ -8,6 +8,17 @@ const rawBaseUrl = process.env.BASE_URL?.trim();
 const baseUrl =
   rawBaseUrl && rawBaseUrl !== '/' ? rawBaseUrl.replace(/\/+$/, '') : 'http://localhost:3000';
 
+const isProd = (process.env.NODE_ENV ?? 'development') === 'production';
+
+function requiredSecret(name, devFallback) {
+  const value = process.env[name]?.trim();
+  if (value) return value;
+  if (isProd) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return devFallback;
+}
+
 export const env = {
   NODE_ENV: process.env.NODE_ENV ?? 'development',
   PORT: Number(process.env.PORT ?? 3000),
@@ -17,5 +28,6 @@ export const env = {
   DB_USER: process.env.DB_USER ?? 'app',
   DB_PASSWORD: process.env.DB_PASSWORD ?? 'change-me',
   DB_NAME: process.env.DB_NAME ?? 'shortener',
-  TEMP_USER_ID: Number(process.env.TEMP_USER_ID ?? 1),
+  ACCESS_SECRET: requiredSecret('ACCESS_SECRET', 'dev-access-secret-change-in-production'),
+  REFRESH_SECRET: requiredSecret('REFRESH_SECRET', 'dev-refresh-secret-change-in-production'),
 };

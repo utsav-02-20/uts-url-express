@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError.js';
 import { makeCode } from '../utils/code.js';
 
 const MAX_ATTEMPTS = 3;
+const PAGE_SIZE = 20;
 
 export async function createUrl(userId, longUrl, expiresAt = null) {
   if (!longUrl || typeof longUrl !== 'string' || !longUrl.trim()) {
@@ -43,6 +44,46 @@ export async function createUrl(userId, longUrl, expiresAt = null) {
   }
 
   throw new AppError(503, 'CODE_GENERATION_FAILED', 'Failed to generate a unique short code');
+}
+
+export async function listUrls(userId, rawPage = 1) {
+  const parsed = Number.parseInt(String(rawPage), 10);
+  const page = Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const [rows, total] = await Promise.all([
+    urlRepo.findByUser({ userId, limit: PAGE_SIZE, offset }),
+    urlRepo.countByUser(userId),
+  ]);
+
+  const items = rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    shortUrl: `${env.BASE_URL}/${row.code}`,
+    longUrl: row.long_url,
+    clicks: Number(row.clicks ?? 0),
+    expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+  }));
+
+  return {
+    items,
+    page,
+    pageSize: PAGE_SIZE,
+    total,
+  };
+}
+
+export async function deleteUrl(userId, rawId) {
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new AppError(404, 'NOT_FOUND', 'Short link not found');
+  }
+
+  const deleted = await urlRepo.deleteByIdAndUser({ id, userId });
+  if (!deleted) {
+    throw new AppError(404, 'NOT_FOUND', 'Short link not found');
+  }
 }
 
 export async function resolve(code) {

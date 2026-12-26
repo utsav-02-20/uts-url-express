@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,12 +23,37 @@ vi.mock('../../src/repositories/url.repo.js', () => ({
     return { id, userId, code, longUrl, expiresAt };
   }),
   findByCode: vi.fn(async (code) => store.get(code) ?? null),
+  findByUser: vi.fn(async ({ userId, limit, offset }) =>
+    Array.from(store.values())
+      .filter((row) => row.user_id === userId)
+      .slice(offset, offset + limit),
+  ),
+  countByUser: vi.fn(
+    async (userId) => Array.from(store.values()).filter((row) => row.user_id === userId).length,
+  ),
+  deleteByIdAndUser: vi.fn(async ({ id, userId }) => {
+    for (const [code, row] of store.entries()) {
+      if (row.id === id && row.user_id === userId) {
+        store.delete(code);
+        return true;
+      }
+    }
+    return false;
+  }),
 }));
 
 import app from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import * as urlRepo from '../../src/repositories/url.repo.js';
 
-describe('Phase 1 HTTP API', () => {
+function makeAccessToken(userId) {
+  return jwt.sign({ sub: String(userId) }, env.ACCESS_SECRET, { expiresIn: '15m' });
+}
+
+describe('HTTP URL API', () => {
+  const userAToken = makeAccessToken(1);
+  const userBToken = makeAccessToken(2);
+
   beforeEach(() => {
     store.clear();
     nextId = 1;
@@ -40,9 +66,19 @@ describe('Phase 1 HTTP API', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
+  it('POST /api/urls requires Bearer token', async () => {
+    const res = await request(app)
+      .post('/api/urls')
+      .send({ longUrl: 'https://example.com/hello' });
+
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+  });
+
   it('POST /api/urls creates a short link and GET /:code redirects with 302', async () => {
     const createRes = await request(app)
       .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
       .send({ longUrl: 'https://example.com/hello' });
 
     expect(createRes.status).toBe(201);
@@ -51,73 +87,93 @@ describe('Phase 1 HTTP API', () => {
     expect(createRes.body.shortUrl).toBe(`http://localhost:3000/${createRes.body.code}`);
     expect(createRes.body.longUrl).toBe('https://example.com/hello');
 
-    const redirectRes = await request(app)
-      .get(`/${createRes.body.code}`)
-      .redirects(0);
-
+    const redirectRes = await request(app).get(`/${createRes.body.code}`).redirects(0);
     expect(redirectRes.status).toBe(302);
     expect(redirectRes.headers.location).toBe('https://example.com/hello');
+  });
+
+  it('GET /api/urls lists only the current user links', async () => {
+    await request(app)
+      .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ longUrl: 'https://example.com/a' });
+
+    await request(app)
+      .post('/api/urls')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ longUrl: 'https://example.com/b' });
+
+    const listRes = await request(app)
+      .get('/api/urls?page=1')
+      .set('Authorization', `Bearer ${userAToken}`);
+
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.total).toBe(1);
+    expect(listRes.body.items).toHaveLength(1);
+    expect(listRes.body.items[0].longUrl).toBe('https://example.com/a');
+  });
+
+  it('DELETE /api/urls/:id returns 404 for another user and 204 for owner', async () => {
+    const createRes = await request(app)
+      .post('/api/urls')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({ longUrl: 'https://example.com/private' });
+
+    const crossDelete = await request(app)
+      .delete(`/api/urls/${createRes.body.id}`)
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(crossDelete.status).toBe(404);
+
+    const ownerDelete = await request(app)
+      .delete(`/api/urls/${createRes.body.id}`)
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(ownerDelete.status).toBe(204);
   });
 
   it('GET /:code returns 404 for unknown code', async () => {
     const res = await request(app).get('/noSuch1');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({
-      error: {
-        code: 'NOT_FOUND',
-      },
-    });
+    expect(res.body).toMatchObject({ error: { code: 'NOT_FOUND' } });
   });
 
   it('GET /:code returns 410 for expired link', async () => {
     const past = new Date(Date.now() - 60_000).toISOString();
     const createRes = await request(app)
       .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
       .send({ longUrl: 'https://example.com/expired', expiresAt: past });
 
     expect(createRes.status).toBe(201);
 
     const redirectRes = await request(app).get(`/${createRes.body.code}`);
     expect(redirectRes.status).toBe(410);
-    expect(redirectRes.body).toMatchObject({
-      error: {
-        code: 'EXPIRED',
-      },
-    });
+    expect(redirectRes.body).toMatchObject({ error: { code: 'EXPIRED' } });
   });
 
   it('POST /api/urls returns 400 when longUrl is missing', async () => {
-    const res = await request(app).post('/api/urls').send({});
+    const res = await request(app)
+      .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({});
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      error: {
-        code: 'VALIDATION_ERROR',
-      },
-    });
+    expect(res.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
   });
 
   it('returns 400 INVALID_JSON on malformed JSON body', async () => {
     const res = await request(app)
       .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
       .set('Content-Type', 'application/json')
       .send('{bad-json');
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({
-      error: {
-        code: 'INVALID_JSON',
-      },
-    });
+    expect(res.body).toMatchObject({ error: { code: 'INVALID_JSON' } });
   });
 
   it('returns 404 JSON for unknown API routes', async () => {
     const res = await request(app).get('/api/unknown');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({
-      error: {
-        code: 'NOT_FOUND',
-      },
-    });
+    expect(res.body).toMatchObject({ error: { code: 'NOT_FOUND' } });
   });
 
   it('returns 500 INTERNAL_ERROR without leaking details on unexpected DB failure', async () => {

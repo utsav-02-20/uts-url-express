@@ -1,11 +1,19 @@
-import { env } from '../config/env.js';
 import * as urlService from '../services/url.service.js';
 
 export async function create(req, res) {
-  const userId = req.userId ?? env.TEMP_USER_ID;
   const { longUrl, expiresAt } = req.body ?? {};
-  const result = await urlService.createUrl(userId, longUrl, expiresAt);
+  const result = await urlService.createUrl(req.userId, longUrl, expiresAt);
   res.status(201).json(result);
+}
+
+export async function list(req, res) {
+  const result = await urlService.listUrls(req.userId, req.query.page);
+  res.status(200).json(result);
+}
+
+export async function remove(req, res) {
+  await urlService.deleteUrl(req.userId, req.params.id);
+  res.status(204).end();
 }
 
 export async function redirect(req, res) {

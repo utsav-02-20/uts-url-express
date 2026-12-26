@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/repositories/url.repo.js', () => ({
   insert: vi.fn(),
   findByCode: vi.fn(),
+  findByUser: vi.fn(),
+  countByUser: vi.fn(),
+  deleteByIdAndUser: vi.fn(),
 }));
 
 import * as urlRepo from '../../src/repositories/url.repo.js';
@@ -95,6 +98,78 @@ describe('url.service', () => {
         code: 'VALIDATION_ERROR',
       });
       expect(urlRepo.insert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listUrls', () => {
+    it('returns paginated items scoped to the user', async () => {
+      const createdAt = new Date('2026-12-26T10:00:00.000Z');
+      urlRepo.findByUser.mockResolvedValueOnce([
+        {
+          id: 1,
+          code: 'AbC1234',
+          long_url: 'https://example.com',
+          clicks: 3,
+          expires_at: null,
+          created_at: createdAt,
+        },
+      ]);
+      urlRepo.countByUser.mockResolvedValueOnce(21);
+
+      const res = await urlService.listUrls(9, '2');
+
+      expect(urlRepo.findByUser).toHaveBeenCalledWith({ userId: 9, limit: 20, offset: 20 });
+      expect(res).toEqual({
+        items: [
+          {
+            id: 1,
+            code: 'AbC1234',
+            shortUrl: 'http://localhost:3000/AbC1234',
+            longUrl: 'https://example.com',
+            clicks: 3,
+            expiresAt: null,
+            createdAt: createdAt.toISOString(),
+          },
+        ],
+        page: 2,
+        pageSize: 20,
+        total: 21,
+      });
+    });
+
+    it('falls back to page 1 for invalid page query values', async () => {
+      urlRepo.findByUser.mockResolvedValueOnce([]);
+      urlRepo.countByUser.mockResolvedValueOnce(0);
+
+      const res = await urlService.listUrls(9, '-3');
+      expect(urlRepo.findByUser).toHaveBeenCalledWith({ userId: 9, limit: 20, offset: 0 });
+      expect(res.page).toBe(1);
+    });
+  });
+
+  describe('deleteUrl', () => {
+    it('deletes a link belonging to the user', async () => {
+      urlRepo.deleteByIdAndUser.mockResolvedValueOnce(true);
+
+      await expect(urlService.deleteUrl(9, '12')).resolves.toBeUndefined();
+      expect(urlRepo.deleteByIdAndUser).toHaveBeenCalledWith({ id: 12, userId: 9 });
+    });
+
+    it('throws 404 NOT_FOUND when link is missing or owned by another user', async () => {
+      urlRepo.deleteByIdAndUser.mockResolvedValueOnce(false);
+
+      await expect(urlService.deleteUrl(9, '12')).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+      });
+    });
+
+    it('throws 404 NOT_FOUND on non-numeric id without hitting DB', async () => {
+      await expect(urlService.deleteUrl(9, 'abc')).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+      });
+      expect(urlRepo.deleteByIdAndUser).not.toHaveBeenCalled();
     });
   });
 
