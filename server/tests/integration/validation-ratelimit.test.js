@@ -44,6 +44,7 @@ vi.mock('../../src/repositories/url.repo.js', () => ({
     expiresAt,
   })),
   findByCode: vi.fn(async () => null),
+  findByIdAndUser: vi.fn(async () => null),
   findByUser: vi.fn(async () => []),
   countByUser: vi.fn(async () => 0),
   deleteByIdAndUser: vi.fn(async () => false),

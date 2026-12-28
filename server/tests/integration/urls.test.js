@@ -12,6 +12,10 @@ vi.mock('../../src/config/redis.js', () => ({
       };
       return chain;
     }),
+    get: vi.fn(async () => null),
+    set: vi.fn(async () => 'OK'),
+    del: vi.fn(async () => 1),
+    hincrby: vi.fn(async () => 1),
   },
 }));
 
@@ -36,6 +40,12 @@ vi.mock('../../src/repositories/url.repo.js', () => ({
     return { id, userId, code, longUrl, expiresAt };
   }),
   findByCode: vi.fn(async (code) => store.get(code) ?? null),
+  findByIdAndUser: vi.fn(async ({ id, userId }) => {
+    for (const row of store.values()) {
+      if (row.id === id && row.user_id === userId) return row;
+    }
+    return null;
+  }),
   findByUser: vi.fn(async ({ userId, limit, offset }) =>
     Array.from(store.values())
       .filter((row) => row.user_id === userId)

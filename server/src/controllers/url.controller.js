@@ -1,3 +1,4 @@
+import * as clickService from '../services/click.service.js';
 import * as urlService from '../services/url.service.js';
 
 export async function create(req, res) {
@@ -17,6 +18,8 @@ export async function remove(req, res) {
 }
 
 export async function redirect(req, res) {
-  const longUrl = await urlService.resolve(req.params.code);
+  const { code } = req.params;
+  const longUrl = await urlService.resolve(code);
+  clickService.recordClick(code);
   res.redirect(302, longUrl);
 }

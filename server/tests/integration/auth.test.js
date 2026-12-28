@@ -70,6 +70,12 @@ vi.mock('../../src/repositories/url.repo.js', () => ({
     return { id: row.id, userId, code, longUrl, expiresAt };
   }),
   findByCode: vi.fn(async (code) => urlsByCode.get(code) ?? null),
+  findByIdAndUser: vi.fn(async ({ id, userId }) => {
+    for (const row of urlsByCode.values()) {
+      if (row.id === id && row.user_id === userId) return row;
+    }
+    return null;
+  }),
   findByUser: vi.fn(async ({ userId }) => Array.from(urlsByCode.values()).filter((r) => r.user_id === userId)),
   countByUser: vi.fn(async (userId) => Array.from(urlsByCode.values()).filter((r) => r.user_id === userId).length),
   deleteByIdAndUser: vi.fn(async ({ id, userId }) => {

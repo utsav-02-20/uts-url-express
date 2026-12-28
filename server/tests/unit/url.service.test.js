@@ -1,8 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { redisMock } = vi.hoisted(() => ({
+  redisMock: {
+    get: vi.fn(),
+    set: vi.fn(),
+    del: vi.fn(),
+    hincrby: vi.fn(),
+  },
+}));
+
+vi.mock('../../src/config/redis.js', () => ({
+  redis: redisMock,
+}));
+
 vi.mock('../../src/repositories/url.repo.js', () => ({
   insert: vi.fn(),
   findByCode: vi.fn(),
+  findByIdAndUser: vi.fn(),
   findByUser: vi.fn(),
   countByUser: vi.fn(),
   deleteByIdAndUser: vi.fn(),
@@ -15,6 +29,9 @@ import { AppError } from '../../src/utils/AppError.js';
 describe('url.service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    redisMock.get.mockResolvedValue(null);
+    redisMock.set.mockResolvedValue('OK');
+    redisMock.del.mockResolvedValue(1);
   });
 
   describe('createUrl', () => {
@@ -148,20 +165,31 @@ describe('url.service', () => {
   });
 
   describe('deleteUrl', () => {
-    it('deletes a link belonging to the user', async () => {
+    it('deletes a link belonging to the user and invalidates Redis cache', async () => {
+      urlRepo.findByIdAndUser.mockResolvedValueOnce({ id: 12, user_id: 9, code: 'AbC1234' });
       urlRepo.deleteByIdAndUser.mockResolvedValueOnce(true);
 
       await expect(urlService.deleteUrl(9, '12')).resolves.toBeUndefined();
       expect(urlRepo.deleteByIdAndUser).toHaveBeenCalledWith({ id: 12, userId: 9 });
+      expect(redisMock.del).toHaveBeenCalledWith('url:AbC1234');
+    });
+
+    it('still succeeds when Redis del fails', async () => {
+      urlRepo.findByIdAndUser.mockResolvedValueOnce({ id: 12, user_id: 9, code: 'AbC1234' });
+      urlRepo.deleteByIdAndUser.mockResolvedValueOnce(true);
+      redisMock.del.mockRejectedValueOnce(new Error('Redis down'));
+
+      await expect(urlService.deleteUrl(9, '12')).resolves.toBeUndefined();
     });
 
     it('throws 404 NOT_FOUND when link is missing or owned by another user', async () => {
-      urlRepo.deleteByIdAndUser.mockResolvedValueOnce(false);
+      urlRepo.findByIdAndUser.mockResolvedValueOnce(null);
 
       await expect(urlService.deleteUrl(9, '12')).rejects.toMatchObject({
         statusCode: 404,
         code: 'NOT_FOUND',
       });
+      expect(redisMock.del).not.toHaveBeenCalled();
     });
 
     it('throws 404 NOT_FOUND on non-numeric id without hitting DB', async () => {
@@ -169,12 +197,20 @@ describe('url.service', () => {
         statusCode: 404,
         code: 'NOT_FOUND',
       });
-      expect(urlRepo.deleteByIdAndUser).not.toHaveBeenCalled();
+      expect(urlRepo.findByIdAndUser).not.toHaveBeenCalled();
     });
   });
 
   describe('resolve', () => {
-    it('returns long_url for an active link', async () => {
+    it('returns cached URL without querying MySQL', async () => {
+      redisMock.get.mockResolvedValueOnce('https://example.com/cached');
+
+      const target = await urlService.resolve('AbC1234');
+      expect(target).toBe('https://example.com/cached');
+      expect(urlRepo.findByCode).not.toHaveBeenCalled();
+    });
+
+    it('caches DB lookup for up to 3600 seconds when no expiry is set', async () => {
       urlRepo.findByCode.mockResolvedValueOnce({
         long_url: 'https://example.com/target',
         expires_at: null,
@@ -182,16 +218,32 @@ describe('url.service', () => {
 
       const target = await urlService.resolve('AbC1234');
       expect(target).toBe('https://example.com/target');
+      expect(redisMock.set).toHaveBeenCalledWith('url:AbC1234', 'https://example.com/target', 'EX', 3600);
     });
 
-    it('returns long_url when expires_at is in the future', async () => {
+    it('never caches past link expiry', async () => {
       urlRepo.findByCode.mockResolvedValueOnce({
         long_url: 'https://example.com/future',
-        expires_at: new Date(Date.now() + 60_000),
+        expires_at: new Date(Date.now() + 120_500),
       });
 
       const target = await urlService.resolve('AbC1234');
       expect(target).toBe('https://example.com/future');
+      const ttl = redisMock.set.mock.calls[0][3];
+      expect(ttl).toBeGreaterThan(100);
+      expect(ttl).toBeLessThanOrEqual(120);
+    });
+
+    it('falls back to MySQL when Redis get and set fail', async () => {
+      redisMock.get.mockRejectedValueOnce(new Error('Redis down'));
+      redisMock.set.mockRejectedValueOnce(new Error('Redis down'));
+      urlRepo.findByCode.mockResolvedValueOnce({
+        long_url: 'https://example.com/fallback',
+        expires_at: null,
+      });
+
+      const target = await urlService.resolve('AbC1234');
+      expect(target).toBe('https://example.com/fallback');
     });
 
     it('throws 404 NOT_FOUND when code does not exist', async () => {
@@ -203,9 +255,10 @@ describe('url.service', () => {
         statusCode: 404,
         code: 'NOT_FOUND',
       });
+      expect(redisMock.set).not.toHaveBeenCalled();
     });
 
-    it('throws 410 EXPIRED when link has expired', async () => {
+    it('throws 410 EXPIRED when link has expired and does not cache it', async () => {
       urlRepo.findByCode.mockResolvedValueOnce({
         long_url: 'https://example.com/old',
         expires_at: new Date(Date.now() - 1000),
@@ -215,6 +268,7 @@ describe('url.service', () => {
         statusCode: 410,
         code: 'EXPIRED',
       });
+      expect(redisMock.set).not.toHaveBeenCalled();
     });
   });
 });
