@@ -1,5 +1,6 @@
 import { pool } from './config/db.js';
 import { env } from './config/env.js';
+import { redis } from './config/redis.js';
 import app from './app.js';
 
 const server = app.listen(env.PORT, () => {
@@ -10,6 +11,7 @@ async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down...`);
   server.close(async () => {
     try {
+      redis.disconnect();
       await pool.end();
     } finally {
       process.exit(0);

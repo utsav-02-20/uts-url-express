@@ -7,6 +7,8 @@ import urlRoutes from './routes/url.routes.js';
 
 const app = express();
 
+app.set('trust proxy', 1);
+
 app.use(express.json());
 app.use(cookieParser());
 

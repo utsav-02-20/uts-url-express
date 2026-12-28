@@ -1,6 +1,19 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../src/config/redis.js', () => ({
+  redis: {
+    multi: vi.fn(() => {
+      const chain = {
+        incr: () => chain,
+        expire: () => chain,
+        exec: async () => [[null, 1], [null, 1]],
+      };
+      return chain;
+    }),
+  },
+}));
+
 const usersByEmail = new Map();
 const tokensByHash = new Map();
 const urlsByCode = new Map();
