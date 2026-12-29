@@ -4,7 +4,7 @@ import { env } from './env.js';
 export const redis = new Redis(env.REDIS_URL, {
   maxRetriesPerRequest: 1,
   enableOfflineQueue: false,
-  commandTimeout: 200,
+  commandTimeout: env.REDIS_COMMAND_TIMEOUT_MS,
 });
 
 redis.on('error', (err) => {

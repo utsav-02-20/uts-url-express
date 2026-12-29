@@ -28,7 +28,12 @@ export const env = {
   DB_USER: process.env.DB_USER ?? 'app',
   DB_PASSWORD: process.env.DB_PASSWORD ?? 'change-me',
   DB_NAME: process.env.DB_NAME ?? 'shortener',
+  DB_SSL:
+    process.env.DB_SSL !== undefined
+      ? process.env.DB_SSL === 'true'
+      : (process.env.DB_HOST ?? '').endsWith('.tidbcloud.com'),
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  REDIS_COMMAND_TIMEOUT_MS: Number(process.env.REDIS_COMMAND_TIMEOUT_MS ?? 1500),
   COOKIE_SECURE:
     process.env.COOKIE_SECURE !== undefined
       ? process.env.COOKIE_SECURE === 'true'
