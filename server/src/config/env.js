@@ -29,6 +29,10 @@ export const env = {
   DB_PASSWORD: process.env.DB_PASSWORD ?? 'change-me',
   DB_NAME: process.env.DB_NAME ?? 'shortener',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  COOKIE_SECURE:
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === 'true'
+      : isProd,
   ACCESS_SECRET: requiredSecret('ACCESS_SECRET', 'dev-access-secret-change-in-production'),
   REFRESH_SECRET: requiredSecret('REFRESH_SECRET', 'dev-refresh-secret-change-in-production'),
 };

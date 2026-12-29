@@ -9,7 +9,7 @@ function cookieOptions() {
     httpOnly: true,
     sameSite: 'strict',
     path: '/auth',
-    secure: env.NODE_ENV === 'production',
+    secure: env.COOKIE_SECURE,
   };
 }
 
