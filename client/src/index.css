@@ -368,6 +368,69 @@ tr:last-child td {
   color: var(--danger);
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.preview-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.created-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.type-badge {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.type-pdf {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.type-image {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.type-video {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.type-audio {
+  background: #ecfeff;
+  color: #0e7490;
+}
+
+.type-document {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.type-archive {
+  background: #fefce8;
+  color: #a16207;
+}
+
+.type-url {
+  background: #f1f5f9;
+  color: #334155;
+}
+
 .pagination {
   display: flex;
   align-items: center;

@@ -1,22 +1,23 @@
 import { pool } from '../config/db.js';
 
-export async function insert({ userId, code, longUrl, expiresAt = null }) {
+export async function insert({ userId, code, longUrl, linkType = 'url', expiresAt = null }) {
   const [result] = await pool.execute(
-    'INSERT INTO urls (user_id, code, long_url, expires_at) VALUES (?, ?, ?, ?)',
-    [userId, code, longUrl, expiresAt],
+    'INSERT INTO urls (user_id, code, long_url, link_type, expires_at) VALUES (?, ?, ?, ?, ?)',
+    [userId, code, longUrl, linkType, expiresAt],
   );
   return {
     id: result.insertId,
     userId,
     code,
     longUrl,
+    linkType,
     expiresAt,
   };
 }
 
 export async function findByCode(code) {
   const [rows] = await pool.execute(
-    'SELECT id, user_id, code, long_url, clicks, expires_at, created_at FROM urls WHERE code = ? LIMIT 1',
+    'SELECT id, user_id, code, long_url, link_type, clicks, expires_at, created_at FROM urls WHERE code = ? LIMIT 1',
     [code],
   );
   return rows[0] ?? null;
@@ -24,7 +25,7 @@ export async function findByCode(code) {
 
 export async function findByIdAndUser({ id, userId }) {
   const [rows] = await pool.execute(
-    'SELECT id, user_id, code, long_url, clicks, expires_at, created_at FROM urls WHERE id = ? AND user_id = ? LIMIT 1',
+    'SELECT id, user_id, code, long_url, link_type, clicks, expires_at, created_at FROM urls WHERE id = ? AND user_id = ? LIMIT 1',
     [id, userId],
   );
   return rows[0] ?? null;
@@ -32,7 +33,7 @@ export async function findByIdAndUser({ id, userId }) {
 
 export async function findByUser({ userId, limit, offset }) {
   const [rows] = await pool.query(
-    `SELECT id, user_id, code, long_url, clicks, expires_at, created_at
+    `SELECT id, user_id, code, long_url, link_type, clicks, expires_at, created_at
      FROM urls
      WHERE user_id = ?
      ORDER BY created_at DESC, id DESC

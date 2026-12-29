@@ -3,6 +3,7 @@ import { redis } from '../config/redis.js';
 import * as urlRepo from '../repositories/url.repo.js';
 import { AppError } from '../utils/AppError.js';
 import { makeCode } from '../utils/code.js';
+import { detectLinkType } from '../utils/linkType.js';
 
 const MAX_ATTEMPTS = 3;
 const PAGE_SIZE = 20;
@@ -25,6 +26,7 @@ export async function createUrl(userId, longUrl, expiresAt = null) {
   }
 
   const trimmedUrl = longUrl.trim();
+  const linkType = detectLinkType(trimmedUrl);
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const code = makeCode();
@@ -33,6 +35,7 @@ export async function createUrl(userId, longUrl, expiresAt = null) {
         userId,
         code,
         longUrl: trimmedUrl,
+        linkType,
         expiresAt: normalizedExpiresAt,
       });
       return {
@@ -40,6 +43,7 @@ export async function createUrl(userId, longUrl, expiresAt = null) {
         code,
         shortUrl: `${env.BASE_URL}/${code}`,
         longUrl: trimmedUrl,
+        linkType,
         expiresAt: normalizedExpiresAt ? normalizedExpiresAt.toISOString() : null,
       };
     } catch (err) {
@@ -65,6 +69,7 @@ export async function listUrls(userId, rawPage = 1) {
     code: row.code,
     shortUrl: `${env.BASE_URL}/${row.code}`,
     longUrl: row.long_url,
+    linkType: row.link_type ?? 'url',
     clicks: Number(row.clicks ?? 0),
     expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,

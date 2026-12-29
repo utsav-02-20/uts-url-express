@@ -45,6 +45,7 @@ describe('url.service', () => {
         expect.objectContaining({
           userId: 1,
           longUrl: 'https://example.com/docs',
+          linkType: 'url',
           expiresAt: null,
         }),
       );
@@ -52,7 +53,21 @@ describe('url.service', () => {
       expect(result.code).toMatch(/^[0-9A-Za-z]{7}$/);
       expect(result.shortUrl).toBe(`http://localhost:3000/${result.code}`);
       expect(result.longUrl).toBe('https://example.com/docs');
+      expect(result.linkType).toBe('url');
       expect(result.expiresAt).toBeNull();
+    });
+
+    it('detects and returns pdf linkType for PDF URLs', async () => {
+      urlRepo.insert.mockResolvedValueOnce({ id: 43 });
+
+      const result = await urlService.createUrl(1, 'https://example.com/manual.pdf?v=2');
+
+      expect(urlRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          linkType: 'pdf',
+        }),
+      );
+      expect(result.linkType).toBe('pdf');
     });
 
     it('normalizes valid expiresAt ISO string to Date', async () => {
@@ -126,6 +141,7 @@ describe('url.service', () => {
           id: 1,
           code: 'AbC1234',
           long_url: 'https://example.com',
+          link_type: 'url',
           clicks: 3,
           expires_at: null,
           created_at: createdAt,
@@ -143,6 +159,7 @@ describe('url.service', () => {
             code: 'AbC1234',
             shortUrl: 'http://localhost:3000/AbC1234',
             longUrl: 'https://example.com',
+            linkType: 'url',
             clicks: 3,
             expiresAt: null,
             createdAt: createdAt.toISOString(),

@@ -23,7 +23,7 @@ const store = new Map();
 let nextId = 1;
 
 vi.mock('../../src/repositories/url.repo.js', () => ({
-  insert: vi.fn(async ({ userId, code, longUrl, expiresAt }) => {
+  insert: vi.fn(async ({ userId, code, longUrl, linkType = 'url', expiresAt }) => {
     if (store.has(code)) {
       throw Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' });
     }
@@ -33,11 +33,12 @@ vi.mock('../../src/repositories/url.repo.js', () => ({
       user_id: userId,
       code,
       long_url: longUrl,
+      link_type: linkType,
       clicks: 0,
       expires_at: expiresAt,
       created_at: new Date(),
     });
-    return { id, userId, code, longUrl, expiresAt };
+    return { id, userId, code, longUrl, linkType, expiresAt };
   }),
   findByCode: vi.fn(async (code) => store.get(code) ?? null),
   findByIdAndUser: vi.fn(async ({ id, userId }) => {
@@ -109,10 +110,27 @@ describe('HTTP URL API', () => {
     expect(createRes.body.code).toMatch(/^[0-9A-Za-z]{7}$/);
     expect(createRes.body.shortUrl).toBe(`http://localhost:3000/${createRes.body.code}`);
     expect(createRes.body.longUrl).toBe('https://example.com/hello');
+    expect(createRes.body.linkType).toBe('url');
 
     const redirectRes = await request(app).get(`/${createRes.body.code}`).redirects(0);
     expect(redirectRes.status).toBe(302);
     expect(redirectRes.headers.location).toBe('https://example.com/hello');
+  });
+
+  it('detects and returns pdf linkType on create and list', async () => {
+    const createRes = await request(app)
+      .post('/api/urls')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ longUrl: 'https://example.com/docs/guide.pdf' });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.linkType).toBe('pdf');
+
+    const listRes = await request(app)
+      .get('/api/urls?page=1')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.items[0].linkType).toBe('pdf');
   });
 
   it('GET /api/urls lists only the current user links', async () => {

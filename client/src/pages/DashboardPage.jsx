@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createShortUrl, deleteShortUrl, listShortUrls, logoutUser } from '../api.js';
+import { detectLinkType, getLinkTypeLabel } from '../utils/linkType.js';
+
+function TypeBadge({ type }) {
+  const safeType = type || 'url';
+  return (
+    <span className={`badge type-badge type-${safeType}`}>
+      {getLinkTypeLabel(safeType)}
+    </span>
+  );
+}
 
 function formatDate(iso) {
   if (!iso) return 'Never';
@@ -105,6 +115,7 @@ export function DashboardPage({ user, onLoggedOut }) {
   }
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const previewType = longUrl.trim() ? detectLinkType(longUrl) : null;
 
   return (
     <div className="app-shell">
@@ -126,7 +137,14 @@ export function DashboardPage({ user, onLoggedOut }) {
           <h2>Create a short link</h2>
           <form onSubmit={handleCreate} className="create-form">
             <label className="field field-grow">
-              <span>Destination URL</span>
+              <span className="field-label-row">
+                <span>Destination URL</span>
+                {previewType && (
+                  <span className="preview-type">
+                    Type: <TypeBadge type={previewType} />
+                  </span>
+                )}
+              </span>
               <input
                 type="url"
                 required
@@ -152,11 +170,12 @@ export function DashboardPage({ user, onLoggedOut }) {
 
           {createdBanner && (
             <div className="alert alert-success created-row">
-              <span>
+              <span className="created-info">
                 Created:{' '}
                 <a href={createdBanner.shortUrl} target="_blank" rel="noreferrer">
                   {createdBanner.shortUrl}
                 </a>
+                <TypeBadge type={createdBanner.linkType} />
               </span>
               <button
                 type="button"
@@ -187,6 +206,7 @@ export function DashboardPage({ user, onLoggedOut }) {
                 <thead>
                   <tr>
                     <th>Short link</th>
+                    <th>Type</th>
                     <th>Destination</th>
                     <th>Clicks</th>
                     <th>Expires</th>
@@ -207,6 +227,9 @@ export function DashboardPage({ user, onLoggedOut }) {
                           >
                             {item.code}
                           </a>
+                        </td>
+                        <td>
+                          <TypeBadge type={item.linkType} />
                         </td>
                         <td className="dest-cell" title={item.longUrl}>
                           {item.longUrl}
