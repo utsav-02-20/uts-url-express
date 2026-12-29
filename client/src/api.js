@@ -1,6 +1,13 @@
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+const CREDENTIALS_MODE = API_BASE ? 'include' : 'same-origin';
+
 let accessToken = null;
 let pendingRefresh = null;
 let onUnauthorized = null;
+
+function buildUrl(path) {
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -36,9 +43,9 @@ async function parseError(res) {
 }
 
 async function doRefresh() {
-  const res = await fetch('/auth/refresh', {
+  const res = await fetch(buildUrl('/auth/refresh'), {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: CREDENTIALS_MODE,
   });
 
   if (!res.ok) {
@@ -68,10 +75,10 @@ export async function apiFetch(path, options = {}, canRetry = true) {
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(buildUrl(path), {
     ...options,
     headers,
-    credentials: 'same-origin',
+    credentials: CREDENTIALS_MODE,
   });
 
   if (res.status === 401 && canRetry && !path.startsWith('/auth/')) {

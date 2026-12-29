@@ -7,7 +7,7 @@ const REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 function cookieOptions() {
   return {
     httpOnly: true,
-    sameSite: 'strict',
+    sameSite: env.COOKIE_SAME_SITE,
     path: '/auth',
     secure: env.COOKIE_SECURE,
   };

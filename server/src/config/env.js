@@ -38,6 +38,11 @@ export const env = {
     process.env.COOKIE_SECURE !== undefined
       ? process.env.COOKIE_SECURE === 'true'
       : isProd,
+  COOKIE_SAME_SITE: (process.env.COOKIE_SAME_SITE ?? 'strict').toLowerCase(),
+  CLIENT_ORIGINS: (process.env.CLIENT_ORIGIN ?? '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
   ACCESS_SECRET: requiredSecret('ACCESS_SECRET', 'dev-access-secret-change-in-production'),
   REFRESH_SECRET: requiredSecret('REFRESH_SECRET', 'dev-refresh-secret-change-in-production'),
 };
