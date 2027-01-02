@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { loginUser, registerUser } from '../api.js';
+import { Alert, Button, Card, Field, Input, Logo, PasswordInput, Tabs } from '../components/ui/index.js';
+
+const AUTH_TABS = [
+  { value: 'login', label: 'Log in' },
+  { value: 'register', label: 'Register' },
+];
 
 export function AuthPage({ onAuthenticated }) {
   const [mode, setMode] = useState('login');
@@ -39,70 +45,53 @@ export function AuthPage({ onAuthenticated }) {
 
   return (
     <main className="auth-shell">
-      <section className="card auth-card">
-        <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
-          <h1>ShortLink</h1>
-        </div>
-        <p className="subtitle">
-          {isRegister ? 'Create an account to shorten and track links.' : 'Sign in to manage your short links.'}
-        </p>
-
-        <div className="tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isRegister}
-            className={!isRegister ? 'tab active' : 'tab'}
-            onClick={() => switchMode('login')}
-          >
-            Log in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isRegister}
-            className={isRegister ? 'tab active' : 'tab'}
-            onClick={() => switchMode('register')}
-          >
-            Register
-          </button>
+      <Card className="auth-card">
+        <div className="auth-header">
+          <Logo size={26} />
+          <p className="auth-subtitle">
+            {isRegister
+              ? 'Create an account to shorten and track links.'
+              : 'Short links. Clear insights.'}
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="stack">
-          <label className="field">
-            <span>Email</span>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
+        <div className="stack">
+          <Tabs items={AUTH_TABS} value={mode} onChange={switchMode} fullWidth />
 
-          <label className="field">
-            <span>Password</span>
-            <input
-              type="password"
-              required
-              minLength={isRegister ? 8 : 1}
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              placeholder={isRegister ? 'At least 8 characters' : 'Your password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          <form onSubmit={handleSubmit} className="stack">
+            <Field label="Email" htmlFor="auth-email">
+              <Input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
 
-          {error && <p className="alert alert-error" role="alert">{error}</p>}
-          {notice && <p className="alert alert-info">{notice}</p>}
+            <Field label="Password" htmlFor="auth-password">
+              <PasswordInput
+                id="auth-password"
+                required
+                minLength={isRegister ? 8 : 1}
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                placeholder={isRegister ? 'At least 8 characters' : 'Your password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
 
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
-          </button>
-        </form>
-      </section>
+            {error && <Alert variant="error">{error}</Alert>}
+            {notice && <Alert variant="info">{notice}</Alert>}
+
+            <Button type="submit" variant="primary" fullWidth loading={submitting}>
+              {submitting ? 'Please wait...' : isRegister ? 'Create account' : 'Sign in'}
+            </Button>
+          </form>
+        </div>
+      </Card>
     </main>
   );
 }

@@ -1,15 +1,20 @@
+import { Check, Copy, Link2, LogOut, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createShortUrl, deleteShortUrl, listShortUrls, logoutUser } from '../api.js';
-import { detectLinkType, getLinkTypeLabel } from '../utils/linkType.js';
-
-function TypeBadge({ type }) {
-  const safeType = type || 'url';
-  return (
-    <span className={`badge type-badge type-${safeType}`}>
-      {getLinkTypeLabel(safeType)}
-    </span>
-  );
-}
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  LinkTypeBadge,
+  Logo,
+  Pagination,
+  SkeletonRows,
+} from '../components/ui/index.js';
+import { detectLinkType } from '../utils/linkType.js';
 
 function formatDate(iso) {
   if (!iso) return 'Never';
@@ -120,86 +125,96 @@ export function DashboardPage({ user, onLoggedOut }) {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
-          <h1>ShortLink</h1>
-        </div>
+        <Logo size={24} />
         <div className="topbar-actions">
           <span className="user-pill">{user?.email ?? 'Signed in'}</span>
-          <button type="button" className="btn btn-ghost" onClick={handleLogout}>
+          <Button variant="ghost" size="sm" onClick={handleLogout}>
+            <LogOut size={14} />
             Log out
-          </button>
+          </Button>
         </div>
       </header>
 
       <main className="container">
-        <section className="card">
-          <h2>Create a short link</h2>
+        <Card title="Create a short link" description="Turn a long URL into a short, shareable link.">
           <form onSubmit={handleCreate} className="create-form">
-            <label className="field field-grow">
-              <span className="field-label-row">
-                <span>Destination URL</span>
-                {previewType && (
+            <Field
+              label="Destination URL"
+              htmlFor="create-long-url"
+              className="field-grow"
+              labelRight={
+                previewType && (
                   <span className="preview-type">
-                    Type: <TypeBadge type={previewType} />
+                    Type: <LinkTypeBadge type={previewType} />
                   </span>
-                )}
-              </span>
-              <input
+                )
+              }
+            >
+              <Input
+                id="create-long-url"
                 type="url"
                 required
-                placeholder="https://example.com/very/long/url"
+                placeholder="https://example.com/your-long-url"
                 value={longUrl}
                 onChange={(e) => setLongUrl(e.target.value)}
               />
-            </label>
+            </Field>
 
-            <label className="field">
-              <span>Expires at (optional)</span>
-              <input
+            <Field label="Expires at (optional)" htmlFor="create-expires-at">
+              <Input
+                id="create-expires-at"
                 type="datetime-local"
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
               />
-            </label>
+            </Field>
 
-            <button type="submit" className="btn btn-primary create-btn" disabled={creating}>
+            <Button type="submit" variant="primary" loading={creating}>
               {creating ? 'Creating...' : 'Shorten'}
-            </button>
+            </Button>
           </form>
 
           {createdBanner && (
-            <div className="alert alert-success created-row">
-              <span className="created-info">
-                Created:{' '}
-                <a href={createdBanner.shortUrl} target="_blank" rel="noreferrer">
-                  {createdBanner.shortUrl}
-                </a>
-                <TypeBadge type={createdBanner.linkType} />
-              </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => handleCopy(createdBanner)}
+            <div style={{ marginTop: 14 }}>
+              <Alert
+                variant="success"
+                action={
+                  <Button size="sm" onClick={() => handleCopy(createdBanner)}>
+                    {copiedId === createdBanner.id ? <Check size={13} /> : <Copy size={13} />}
+                    {copiedId === createdBanner.id ? 'Copied' : 'Copy'}
+                  </Button>
+                }
               >
-                {copiedId === createdBanner.id ? 'Copied!' : 'Copy'}
-              </button>
+                <span className="created-info">
+                  <span>Created:</span>
+                  <a href={createdBanner.shortUrl} target="_blank" rel="noreferrer">
+                    {createdBanner.shortUrl}
+                  </a>
+                  <LinkTypeBadge type={createdBanner.linkType} />
+                </span>
+              </Alert>
             </div>
           )}
 
-          {error && <p className="alert alert-error" role="alert">{error}</p>}
-        </section>
+          {error && (
+            <div style={{ marginTop: 14 }}>
+              <Alert variant="error">{error}</Alert>
+            </div>
+          )}
+        </Card>
 
-        <section className="card">
-          <div className="section-head">
-            <h2>Your links</h2>
-            <span className="muted">{total} total</span>
-          </div>
-
+        <Card
+          title="Your links"
+          action={<span className="muted">{total} total</span>}
+        >
           {loading ? (
-            <p className="empty-state">Loading links...</p>
+            <SkeletonRows rows={4} height={40} />
           ) : items.length === 0 ? (
-            <p className="empty-state">No links yet. Create your first short link above.</p>
+            <EmptyState
+              icon={Link2}
+              title="You haven't created any links yet."
+              description="Paste a destination URL above to generate your first short link."
+            />
           ) : (
             <div className="table-wrap">
               <table>
@@ -216,6 +231,7 @@ export function DashboardPage({ user, onLoggedOut }) {
                 <tbody>
                   {items.map((item) => {
                     const expired = isExpired(item.expiresAt);
+                    const copied = copiedId === item.id;
                     return (
                       <tr key={item.id}>
                         <td>
@@ -229,7 +245,7 @@ export function DashboardPage({ user, onLoggedOut }) {
                           </a>
                         </td>
                         <td>
-                          <TypeBadge type={item.linkType} />
+                          <LinkTypeBadge type={item.linkType} />
                         </td>
                         <td className="dest-cell" title={item.longUrl}>
                           {item.longUrl}
@@ -237,28 +253,26 @@ export function DashboardPage({ user, onLoggedOut }) {
                         <td className="num-cell">{item.clicks}</td>
                         <td>
                           {expired ? (
-                            <span className="badge badge-expired">Expired</span>
+                            <Badge variant="error">Expired</Badge>
                           ) : (
                             <span className="muted-small">{formatDate(item.expiresAt)}</span>
                           )}
                         </td>
                         <td>
                           <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn btn-small"
-                              onClick={() => handleCopy(item)}
-                            >
-                              {copiedId === item.id ? 'Copied!' : 'Copy'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-small btn-danger"
-                              disabled={deletingId === item.id}
+                            <Button size="sm" onClick={() => handleCopy(item)}>
+                              {copied ? <Check size={13} /> : <Copy size={13} />}
+                              {copied ? 'Copied' : 'Copy'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              loading={deletingId === item.id}
                               onClick={() => handleDelete(item.id)}
                             >
+                              {deletingId !== item.id && <Trash2 size={13} />}
                               {deletingId === item.id ? 'Deleting...' : 'Delete'}
-                            </button>
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -269,30 +283,14 @@ export function DashboardPage({ user, onLoggedOut }) {
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="pagination">
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={page <= 1 || loading}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                Previous
-              </button>
-              <span className="muted-small">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={page >= totalPages || loading}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </section>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            loading={loading}
+            onPageChange={setPage}
+          />
+        </Card>
       </main>
     </div>
   );

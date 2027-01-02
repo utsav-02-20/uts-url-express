@@ -1,0 +1,125 @@
+/* CRUMS Design System Tokens — Light & Dark monochrome themes */
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Core surfaces */
+  --bg: #ffffff;
+  --bg-secondary: #fafafa;
+  --surface: #ffffff;
+  --sidebar-bg: #ffffff;
+  --hover: #f5f5f5;
+  --active-bg: #f5f5f5;
+  --input-bg: #ffffff;
+  --skeleton-bg: #f0f0f0;
+  --skeleton-highlight: #fafafa;
+  --backdrop: rgba(0, 0, 0, 0.35);
+
+  /* Typography colors */
+  --text: #171717;
+  --text-secondary: #737373;
+  --text-muted: #a3a3a3;
+
+  /* Borders */
+  --border: #e5e5e5;
+  --border-strong: #d4d4d4;
+  --focus-ring: rgba(23, 23, 23, 0.16);
+
+  /* Primary monochrome actions */
+  --btn-primary-bg: #171717;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #2e2e2e;
+
+  /* Semantic state colors (muted & restrained) */
+  --success: #166534;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --error: #b91c1c;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --warning: #92400e;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --info: #404040;
+  --info-bg: #f5f5f5;
+  --info-border: #e5e5e5;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-page-title: 1.75rem;    /* 28px */
+  --text-section-title: 1.0625rem; /* 17px */
+  --text-card-title: 0.9375rem;  /* 15px */
+  --text-body: 0.875rem;         /* 14px */
+  --text-sm: 0.8125rem;          /* 13px */
+  --text-xs: 0.75rem;            /* 12px */
+
+  /* Spacing & Geometry */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 9999px;
+  --control-height: 40px;
+  --control-height-sm: 32px;
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 72px;
+  --header-height: 56px;
+
+  /* Motion */
+  --transition-fast: 150ms ease;
+  --transition-base: 180ms ease;
+
+  /* Minimal border-driven elevation */
+  --shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-modal: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Core surfaces */
+  --bg: #000000;
+  --bg-secondary: #0a0a0a;
+  --surface: #111111;
+  --sidebar-bg: #080808;
+  --hover: #1a1a1a;
+  --active-bg: #1a1a1a;
+  --input-bg: #111111;
+  --skeleton-bg: #1a1a1a;
+  --skeleton-highlight: #262626;
+  --backdrop: rgba(0, 0, 0, 0.7);
+
+  /* Typography colors */
+  --text: #ededed;
+  --text-secondary: #a1a1a1;
+  --text-muted: #737373;
+
+  /* Borders */
+  --border: #262626;
+  --border-strong: #404040;
+  --focus-ring: rgba(237, 237, 237, 0.2);
+
+  /* Primary monochrome actions */
+  --btn-primary-bg: #ededed;
+  --btn-primary-text: #171717;
+  --btn-primary-hover: #d4d4d4;
+
+  /* Semantic state colors (muted & restrained for dark mode) */
+  --success: #4ade80;
+  --success-bg: #052e16;
+  --success-border: #14532d;
+  --error: #f87171;
+  --error-bg: #2a0a0a;
+  --error-border: #5c1919;
+  --warning: #fbbf24;
+  --warning-bg: #291a05;
+  --warning-border: #5c3a0a;
+  --info: #d4d4d4;
+  --info-bg: #1a1a1a;
+  --info-border: #262626;
+
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 12px 36px rgba(0, 0, 0, 0.65);
+}
